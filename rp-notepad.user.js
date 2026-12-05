@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         CatWar РП-блокнот v4.4
+// @name         CatWar РП-блокнот
 // @namespace    https://catwar.net/
-// @version      4.5
+// @version      1.2
 // @description  Многофункциональный РП-блокнот для catwar.net / catwar.su
-// @author       you
+// @author       fjkrtfiuhjft
 // @match        https://catwar.net/cw3/
 // @match        https://catwar.su/cw3/
 // @match        https://*.catwar.net/cw3/

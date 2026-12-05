@@ -81,7 +81,6 @@
     function defaultChar() {
         return {
             name: '', role: '', gender: '', avatarType: 'emoji', avatarEmoji: '🐱', avatarImage: null,
-            costumes: [],
             characteristics: [
                 { id: 'strength', label: 'Мощь', value: 4 },
                 { id: 'dexterity', label: 'Ловкость', value: 4 },
@@ -114,7 +113,7 @@
             nc.sections = defaultChar().sections;
         }
         if (Array.isArray(nc.stats)) nc.stats = nc.stats.filter(s => !s.label.toLowerCase().includes('пол'));
-        if (!Array.isArray(nc.costumes)) nc.costumes = [];
+        delete nc.costumes;
         const defaultCharacteristics = defaultChar().characteristics;
         nc.characteristics = defaultCharacteristics.map(def => {
             const found = Array.isArray(nc.characteristics) ? nc.characteristics.find(x => x && x.id === def.id) : null;
@@ -148,7 +147,6 @@
         iconMode: false, iconLeft: 20, iconTop: 200, iconX: null, iconY: null,
         opacity: 1, hoverBoost: true, theme: 'dark', customTheme: { ...DEFAULT_CUSTOM },
         showDice: true,
-        catCostumes: [], catCostumesCollapsed: false,
         tabs: [], activeTab: 'char', char: defaultChar(), hotkeys: [],
         diceLast: { sides: 20, value: null }
     });
@@ -158,6 +156,8 @@
             if (!raw) return DEFAULT_STATE();
             const p = JSON.parse(raw);
             delete p.history;
+            delete p.catCostumes;
+            delete p.catCostumesCollapsed;
             const def = DEFAULT_STATE();
             return {
                 ...def, ...p,
@@ -165,7 +165,6 @@
                 customTheme: { ...def.customTheme, ...(p.customTheme || {}) },
                 tabs: Array.isArray(p.tabs) ? p.tabs.map(migrateTab) : [],
                 hotkeys: Array.isArray(p.hotkeys) ? p.hotkeys : [],
-                catCostumes: Array.isArray(p.catCostumes) ? p.catCostumes.map(c => ({ id: c.id || uid(), modelId: c.modelId || '', imageUrl: c.imageUrl || '', costumeIds: typeof c.costumeIds === 'string' ? c.costumeIds : '', customImage: c.customImage || '', mode: c.mode === 'replace' ? 'replace' : 'overlay', hideLayers: typeof c.hideLayers === 'string' ? c.hideLayers : '', hideCostumeIds: typeof c.hideCostumeIds === 'string' ? c.hideCostumeIds : '', hideExistingCostumes: !!c.hideExistingCostumes })) : []
             };
         } catch (e) { return DEFAULT_STATE(); }
     }
@@ -412,10 +411,6 @@
         font-size: 30px; cursor: pointer; overflow: hidden; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), 0 4px 14px rgba(0,0,0,.35);
     }
     #cw-rp-notepad .cw-np-char-banner-avatar img { width: 100%; height: 100%; object-fit: cover; }
-    #cw-rp-notepad .cw-np-costume-layer {
-        position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 50%; pointer-events: none; overflow: hidden;
-    }
-    #cw-rp-notepad .cw-np-costume-layer img { width: 100%; height: 100%; object-fit: cover; }
     #cw-rp-notepad .cw-np-char-banner-text { position: relative; z-index: 1; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
     #cw-rp-notepad .cw-np-char-name-display { font-size: 19px; font-weight: 800; color: var(--text); line-height: 1.2; word-break: break-word; }
     #cw-rp-notepad .cw-np-char-role-display { font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; color: var(--text-muted); margin-top: 4px; }
@@ -462,12 +457,6 @@
     #cw-rp-notepad .cw-np-char-section-content { font-size: 12px; line-height: 1.5; color: var(--text); white-space: pre-wrap; word-break: break-word; padding: 4px 6px; margin-left: 6px; }
     #cw-rp-notepad .cw-np-char-section textarea { background: var(--input-bg); border: 1px solid var(--border); min-height: 54px; padding: 7px 9px; font-size: 12px; line-height: 1.5; border-radius: 6px; margin-left: 6px; width: calc(100% - 6px); color: var(--text); font-family: inherit; resize: vertical; outline: none; }
     #cw-rp-notepad .cw-np-char-section textarea:focus { border-color: var(--accent); }
-    /* Costume Gallery */
-    #cw-rp-notepad .cw-np-costume-grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; background: var(--bg-tertiary); border-radius: 8px; border: 1px solid var(--border); }
-    #cw-rp-notepad .cw-np-costume-item { position: relative; width: 50px; height: 50px; border-radius: 6px; border: 1px solid var(--border); overflow: hidden; cursor: pointer; }
-    #cw-rp-notepad .cw-np-costume-item img { width: 100%; height: 100%; object-fit: cover; }
-    #cw-rp-notepad .cw-np-costume-item.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-    #cw-rp-notepad .cw-np-costume-del { position: absolute; top: 0; right: 0; background: rgba(0,0,0,0.6); color: #fff; border: none; cursor: pointer; font-size: 10px; padding: 2px; border-bottom-left-radius: 4px; }
     /* Modals */
     #cw-rp-notepad .cw-np-modal-bg {
         position: absolute; top: 0; left: 0; right: 0; bottom: 0;
@@ -508,67 +497,7 @@
     #cw-rp-notepad .cw-np-settings-card { display:flex; flex-direction:column; gap:8px; padding:11px; background:linear-gradient(145deg,var(--bg-secondary),var(--bg-tertiary)); border:1px solid var(--border); border-radius:10px; box-shadow:0 3px 10px color-mix(in srgb,var(--shadow) 35%,transparent); }
     #cw-rp-notepad .cw-np-settings-card > .cw-np-section-title { margin:0 0 2px; padding-bottom:7px; font-size:12px; letter-spacing:.35px; text-transform:uppercase; color:var(--accent); }
     #cw-rp-notepad .cw-np-settings-card .cw-np-hint { display:block; }
-    #cw-rp-notepad .cw-np-costume-rule { display:flex; flex-direction:column; gap:6px; padding:9px; border:1px solid var(--border); border-radius:8px; background:var(--bg); }
-    #cw-rp-notepad .cw-np-costume-rule-head { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--text); font-weight:600; }
-    #cw-rp-notepad .cw-np-costume-rule input, #cw-rp-notepad .cw-np-costume-rule select, #cw-rp-notepad .cw-np-costume-rule textarea { width:100%; box-sizing:border-box; padding:7px 8px; border:1px solid var(--border); border-radius:6px; background:var(--input-bg); color:var(--text); font:inherit; font-size:11.5px; }
     #cw-rp-notepad .cw-np-settings-card .cw-np-row { padding:5px 0; }
-    #cw-rp-notepad .cw-np-costume-section {
-        display:flex; flex-direction:column; gap:8px;
-        padding:10px; background:linear-gradient(145deg,var(--bg-secondary),var(--bg-tertiary));
-        border:1px solid var(--border); border-radius:10px;
-    }
-    #cw-rp-notepad .cw-np-costume-section-head {
-        display:flex; align-items:center; gap:8px;
-    }
-    #cw-rp-notepad .cw-np-costume-section-title {
-        flex:1 1 auto; min-width:0; color:var(--accent); font-size:12px;
-        font-weight:700; letter-spacing:.35px; text-transform:uppercase;
-    }
-    #cw-rp-notepad .cw-np-costume-toggle {
-        border:1px solid var(--border); background:var(--bg-tertiary); color:var(--text);
-        border-radius:5px; cursor:pointer; padding:4px 8px; font-size:11px;
-    }
-    #cw-rp-notepad .cw-np-costume-toggle:hover { border-color:var(--accent); color:var(--accent); }
-    #cw-rp-notepad .cw-np-costume-section.collapsed .cw-np-costume-section-body { display:none; }
-    #cw-rp-notepad .cw-np-costume-rule {
-        gap:6px; padding:8px; box-shadow:none;
-    }
-    #cw-rp-notepad .cw-np-costume-rule-head {
-        min-height:24px;
-    }
-    #cw-rp-notepad .cw-np-costume-rule input,
-    #cw-rp-notepad .cw-np-costume-rule select,
-    #cw-rp-notepad .cw-np-costume-rule textarea {
-        padding:6px 7px;
-    }
-    #cw-rp-notepad .cw-np-costume-rule textarea { min-height:48px; }
-    #cw-rp-notepad .cw-np-costume-native-hide {
-        display:flex; flex-direction:column; gap:5px; padding:6px 7px;
-        border:1px solid var(--border); border-radius:6px; background:var(--bg-secondary);
-    }
-    #cw-rp-notepad .cw-np-costume-native-hide-head {
-        display:flex; align-items:center; justify-content:space-between; gap:8px;
-    }
-    #cw-rp-notepad .cw-np-costume-hide-all {
-        display:flex; align-items:center; gap:6px; font-size:11px; font-weight:600; color:var(--text); cursor:pointer;
-    }
-    #cw-rp-notepad .cw-np-costume-hide-all input { width:auto; margin:0; accent-color:var(--accent); }
-    #cw-rp-notepad .cw-np-costume-refresh {
-        border:1px solid var(--border); background:var(--bg-tertiary); color:var(--text);
-        border-radius:6px; padding:3px 8px; font-size:10.5px; font-weight:600; line-height:1.2;
-        cursor:pointer; transition:background .12s, border-color .12s, transform .08s;
-        white-space:nowrap;
-    }
-    #cw-rp-notepad .cw-np-costume-refresh:hover { background:var(--bg-secondary); border-color:var(--accent); }
-    #cw-rp-notepad .cw-np-costume-refresh:active { transform:translateY(1px); }
-    #cw-rp-notepad .cw-np-costume-native-hide-list {
-        display:flex; flex-wrap:wrap; gap:4px 8px; max-height:90px; overflow:auto;
-    }
-    #cw-rp-notepad .cw-np-costume-native-hide-item {
-        display:flex; align-items:center; gap:4px; font-size:11px; cursor:pointer;
-        color:var(--text); white-space:nowrap;
-    }
-    #cw-rp-notepad .cw-np-costume-native-hide-item input { width:auto; margin:0; }
     #cw-rp-notepad .cw-np-settings-card input[type=range] { accent-color:var(--accent); }
     #cw-rp-notepad .cw-np-rel-form .cw-np-rich-content { min-height:75px; }
     #cw-rp-notepad .cw-np-rel-note { overflow-wrap:anywhere; }
@@ -1190,7 +1119,6 @@
         });
         characteristics.appendChild(cgrid);
         card.appendChild(characteristics);
-        // Управление игровыми костюмами перенесено во вкладку настроек.
         // Секции
         const sectionsWrap = el('div', { class: 'cw-np-char-sections' });
         state.char.sections.forEach((sec, i) => {
@@ -1226,359 +1154,9 @@
     // ==================== SETTINGS ====================
     let recordingHotkey = false;
     const hotkeyUI = { btn: null, input: null };
-    const DEFAULT_HIDE_LAYERS = [
-        '/cw3/cats/0/defects/dirt/base/1/1.png',
-        '/cw3/cats/0/defects/dirt/base/1/tail/7/1.png',
-        '/cw3/cats/0/costume/12121.png',
-        '/cw3/cats/0/costume/106657.png',
-        '/cw3/cats/0/costume/106612.png',
-        '/cw3/cats/0/costume/100681.png',
-        '/cw3/cats/0/costume/106842.png',
-        '/cw3/cats/0/costume/12637.png',
-        '/cw3/cats/0/costume/103748.png'
-    ].join('\n');
-    function clearCatCostumeRule(rule) {
-        const field = document.querySelector('#tr_field');
-        if (!field || !rule) return;
-        field.querySelectorAll('.cat').forEach(cat => {
-            cat.querySelectorAll(`[data-cw-costume^="cw-costume-${rule.id}-"]`).forEach(node => node.remove());
-            cat.querySelectorAll('[data-cw-hidden-by]').forEach(part => {
-                const ids = (part.dataset.cwHiddenBy || '').split(',').filter(Boolean).filter(id => id !== rule.id);
-                if (!ids.length) {
-                    part.style.display = part.dataset.cwOriginalDisplay || '';
-                    delete part.dataset.cwOriginalDisplay;
-                    delete part.dataset.cwHiddenBy;
-                } else part.dataset.cwHiddenBy = ids.join(',');
-            });
-        });
-    }
-    function getNativeCostumeId(part) {
-        const styleText = part && (part.style.backgroundImage || part.getAttribute('style') || '');
-        const match = styleText.match(/\/cw3\/cats\/\d+\/costume\/(\d+)\.png/);
-        return match ? match[1] : '';
-    }
-    function getNativeCostumeIdsForModel(modelId) {
-        const field = document.querySelector('#tr_field');
-        const wanted = String(modelId || '').trim();
-        if (!field || !wanted) return [];
-        const needle = `/cw3/composited/${wanted}.png`;
-        const ids = new Set();
-        field.querySelectorAll('.cat').forEach(cat => {
-            const first = cat.querySelector(':scope > .d > .first, .d > .first');
-            if (!first) return;
-            const bg = first.style.backgroundImage || first.getAttribute('style') || '';
-            if (!bg.includes(needle)) return;
-            const d = first.parentElement;
-            if (!d) return;
-            d.querySelectorAll(':scope > div').forEach(part => {
-                const id = getNativeCostumeId(part);
-                if (id) ids.add(id);
-            });
-        });
-        return Array.from(ids).sort((a, b) => Number(a) - Number(b));
-    }
-    function addGameCostumeLayer(d, first, key, src) {
-        if (!src) return;
-        let layer = d.querySelector(`[data-cw-costume="${key}"]`);
-        if (!layer) {
-            layer = document.createElement('div');
-            layer.dataset.cwCostume = key;
-            layer.style.position = 'absolute';
-            layer.style.inset = '0';
-            layer.style.width = '100%';
-            layer.style.height = '100%';
-            layer.style.pointerEvents = 'none';
-            layer.style.zIndex = '999';
-            layer.style.backgroundRepeat = 'no-repeat';
-            d.appendChild(layer);
-        }
-        const computed = getComputedStyle(first);
-        layer.style.backgroundSize = first.style.backgroundSize || computed.backgroundSize || '100% auto';
-        layer.style.backgroundPosition = first.style.backgroundPosition || computed.backgroundPosition || '0% 0%';
-        layer.style.backgroundImage = `url("${String(src).replace(/["\\\n\r]/g, '')}")`;
-        layer.style.backgroundRepeat = 'no-repeat';
-        layer.style.display = 'block';
-    }
-    function applyModelRules() {
-        const rules = state.catCostumes.filter(r => r.mode === 'replace').map(r => ({composit:r.modelId, replaceComposit:r.customImage || r.imageUrl}));
-        const safeId  = v => String(v || '').replace(/[^a-zA-Z0-9_\-]/g, '');
-        const safeUrl = v => String(v || '').replace(/["\\\n\r]/g, '');
-        let css = '';
-        for (let i = 0; i < rules.length; i++) {
-            const r = rules[i];
-            const id = safeId(r && r.composit);
-            if (!id) continue;
-            const base = `html body #tr_field .cat .d > .first[style*="/cw3/composited/${id}.png"]`;
-            if (r.replaceComposit) {
-                const url = safeUrl(r.replaceComposit);
-                if (url) css += `${base}{background-image:url("${url}")!important}\n`;
-            }
-        }
-        let el = document.getElementById('cw-np-model-rules-style');
-        if (!el) {
-            el = document.createElement('style');
-            el.id = 'cw-np-model-rules-style';
-            document.head.appendChild(el);
-        }
-        if (el.textContent !== css) el.textContent = css;
-    }
-
-    function applyCatCostumes() {
-        applyModelRules();
-        // Работает исключительно с котами игрового поля, не с профилем/аватаром.
-        const field = document.querySelector('#tr_field');
-        if (!field) return;
-        state.catCostumes.forEach(rule => {
-            const modelId = String(rule.modelId || '').trim();
-            if (!modelId) return;
-            const needle = `/cw3/composited/${modelId}.png`;
-            field.querySelectorAll('.cat').forEach(cat => {
-                const d = cat.querySelector(':scope > .d, .d');
-                const first = d && d.querySelector(':scope > .first, .first');
-                if (!d || !first) return;
-                const bg = first.style.backgroundImage || first.getAttribute('style') || '';
-                const isTarget = bg.includes(needle);
-                if (!isTarget) return;
-                // В режиме «Заменить модель» меняем только .first.
-                // Костюмы CatWar находятся отдельными div после .first, поэтому они
-                // остаются видимыми поверх новой базовой модели.
-                if (rule.mode !== 'replace') {
-                    // Нативные игровые костюмы: те же слои, что CatWar создаёт по /cw3/cats/0/costume/ID.png.
-                    const ids = String(rule.costumeIds || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d+$/.test(x));
-                    ids.forEach((id, i) => addGameCostumeLayer(d, first, `cw-costume-${rule.id}-id-${i}`, `/cw3/cats/0/costume/${id}.png`));
-                    if (rule.customImage) addGameCostumeLayer(d, first, `cw-costume-${rule.id}-custom`, rule.customImage);
-                    // Совместимость со старыми правилами v4.4, где overlay задавался URL.
-                    if (rule.imageUrl) addGameCostumeLayer(d, first, `cw-costume-${rule.id}-url`, rule.imageUrl);
-                }
-                // Индивидуальное скрытие уже существующих игровых костюмов.
-                // Здесь проверяем только нативные слои /cw3/cats/.../costume/ID.png,
-                // поэтому добавленные скриптом слои не затрагиваются.
-                const hideCostumeIds = new Set(
-                    String(rule.hideCostumeIds || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d+$/.test(x))
-                );
-                const hideExistingCostumes = !!rule.hideExistingCostumes;
-                d.querySelectorAll(':scope > div').forEach(part => {
-                    const costumeId = getNativeCostumeId(part);
-                    if (!costumeId || part.dataset.cwCostume) return;
-                    const ids = (part.dataset.cwHiddenBy || '').split(',').filter(Boolean);
-                    const shouldHide = hideExistingCostumes || hideCostumeIds.has(costumeId);
-                    const hasRule = ids.includes(rule.id);
-                    if (shouldHide && !hasRule) ids.push(rule.id);
-                    if (!shouldHide && hasRule) {
-                        const next = ids.filter(id => id !== rule.id);
-                        ids.length = 0;
-                        ids.push(...next);
-                    }
-                    if (ids.length) {
-                        if (part.dataset.cwOriginalDisplay === undefined) part.dataset.cwOriginalDisplay = part.style.display || '';
-                        part.dataset.cwHiddenBy = ids.join(',');
-                        part.style.display = 'none';
-                    } else if (part.dataset.cwHiddenBy !== undefined) {
-                        part.style.display = part.dataset.cwOriginalDisplay || '';
-                        delete part.dataset.cwOriginalDisplay;
-                        delete part.dataset.cwHiddenBy;
-                    }
-                });
-                const hideParts = String(rule.hideLayers || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
-                if (hideParts.length) {
-                    d.querySelectorAll('[style*="background-image"]').forEach(part => {
-                        if (part.dataset.cwCostume) return;
-                        const styleText = part.getAttribute('style') || '';
-                        if (hideParts.some(fragment => styleText.includes(fragment))) {
-                            if (part.dataset.cwHiddenBy === undefined) part.dataset.cwOriginalDisplay = part.style.display || '';
-                            const ids = (part.dataset.cwHiddenBy || '').split(',').filter(Boolean);
-                            if (!ids.includes(rule.id)) ids.push(rule.id);
-                            part.dataset.cwHiddenBy = ids.join(',');
-                            part.style.display = 'none';
-                        }
-                    });
-                }
-            });
-        });
-    }
-    let costumeObserver = null;
-    function observeCatField() {
-        const field = document.querySelector('#tr_field');
-        if (!field || costumeObserver) return;
-        costumeObserver = new MutationObserver(() => applyCatCostumes());
-        costumeObserver.observe(field, { childList: true, subtree: true });
-        applyCatCostumes();
-    }
-    function renderCatCostumeSettings(scroll) {
-        const section = el('div', {
-            class: 'cw-np-costume-section' + (state.catCostumesCollapsed ? ' collapsed' : '')
-        });
-        const head = el('div', { class: 'cw-np-costume-section-head' });
-        const title = el('div', { class: 'cw-np-costume-section-title' }, 'Костюмы игрового поля');
-        const count = el('span', { class: 'cw-np-hint' },
-            `${state.catCostumes.length} ${state.catCostumes.length === 1 ? 'правило' : 'правил'}`
-        );
-        const toggle = el('button', { class: 'cw-np-costume-toggle' },
-            state.catCostumesCollapsed ? '▸ Раскрыть' : '▾ Свернуть'
-        );
-        toggle.addEventListener('click', () => {
-            state.catCostumesCollapsed = !state.catCostumesCollapsed;
-            saveState();
-            renderBody();
-        });
-        head.append(title, count, toggle);
-        const body = el('div', { class: 'cw-np-costume-section-body' });
-        body.appendChild(el('div', { class: 'cw-np-hint' },
-            'Настройки применяются только к котам игрового поля. Укажи ID базовой модели, игровые костюмы или собственное изображение.'
-        ));
-        state.catCostumes.forEach((rule, index) => {
-            const item = el('div', { class: 'cw-np-costume-rule' });
-            const ruleHead = el('div', { class: 'cw-np-costume-rule-head' });
-            const ruleTitle = el('span', {}, `Костюм ${index + 1}`);
-            const del = el('button', { class: 'cw-np-btn', title: 'Удалить правило' }, '×');
-            del.addEventListener('click', () => {
-                clearCatCostumeRule(rule);
-                state.catCostumes = state.catCostumes.filter(x => x.id !== rule.id);
-                applyCatCostumes();
-                saveState();
-                renderBody();
-            });
-            ruleHead.append(ruleTitle, del);
-            const model = el('input', {
-                type: 'text',
-                placeholder: 'ID модели из composited',
-                value: rule.modelId
-            });
-            model.addEventListener('change', () => {
-                clearCatCostumeRule(rule);
-                rule.modelId = model.value.trim();
-                saveState();
-                applyCatCostumes();
-            });
-            const mode = el('select', {});
-            mode.append(
-                el('option', { value: 'overlay' }, 'Добавить поверх'),
-                el('option', { value: 'replace' }, 'Заменить модель')
-            );
-            mode.value = rule.mode || 'overlay';
-            mode.addEventListener('change', () => {
-                clearCatCostumeRule(rule);
-                rule.mode = mode.value;
-                saveState();
-                applyCatCostumes();
-            });
-            const ids = el('input', {
-                type: 'text',
-                placeholder: 'ID костюмов: 1490, 141, 143',
-                value: rule.costumeIds || ''
-            });
-            ids.addEventListener('input', () => {
-                rule.costumeIds = ids.value;
-                debounceSave();
-                applyCatCostumes();
-            });
-            const image = el('input', {
-                type: 'url',
-                placeholder: 'Ссылка на изображение (необязательно)',
-                value: rule.imageUrl || ''
-            });
-            image.addEventListener('input', () => {
-                rule.imageUrl = image.value.trim();
-                debounceSave();
-                applyCatCostumes();
-            });
-            const file = el('input', { type: 'file', accept: 'image/*' });
-            file.addEventListener('change', e => {
-                const picked = e.target.files && e.target.files[0];
-                if (!picked) return;
-                resizeImageToDataURL(picked, 700, dataUrl => {
-                    if (dataUrl) {
-                        rule.customImage = dataUrl;
-                        saveState();
-                        applyCatCostumes();
-                    }
-                });
-            });
-            // Скрытие уже существующих костюмов конкретной модели.
-            // По умолчанию можно скрыть все сразу, а при необходимости — отдельные ID.
-            const nativeHideBox = el('div', { class: 'cw-np-costume-native-hide' });
-            const nativeHideHead = el('div', { class: 'cw-np-costume-native-hide-head' });
-            const hideAllLabel = el('label', { class: 'cw-np-costume-hide-all' });
-            const hideAll = el('input', { type: 'checkbox' });
-            hideAll.checked = !!rule.hideExistingCostumes;
-            hideAll.addEventListener('change', () => {
-                rule.hideExistingCostumes = hideAll.checked;
-                saveState();
-                applyCatCostumes();
-            });
-            hideAllLabel.append(hideAll, el('span', {}, 'Скрыть все существующие костюмы'));
-            const refreshBtn = el('button', { class: 'cw-np-costume-refresh', type: 'button', title: 'Повторно найти костюмы этой модели на поле' }, '↻  Обновить');
-            nativeHideHead.append(hideAllLabel, refreshBtn);
-            const nativeHideList = el('div', { class: 'cw-np-costume-native-hide-list' });
-            const refreshNativeHideList = () => {
-                nativeHideList.innerHTML = '';
-                const idsFound = getNativeCostumeIdsForModel(rule.modelId);
-                const selected = new Set(
-                    String(rule.hideCostumeIds || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d+$/.test(x))
-                );
-                if (!idsFound.length) {
-                    nativeHideList.appendChild(el('span', { class: 'cw-np-hint' }, 'Костюмы этой модели пока не найдены на поле. Нажми «Обновить», когда кот появится.'));
-                    return;
-                }
-                idsFound.forEach(id => {
-                    const label = el('label', { class: 'cw-np-costume-native-hide-item' });
-                    const checkbox = el('input', { type: 'checkbox' });
-                    checkbox.checked = selected.has(id);
-                    checkbox.addEventListener('change', () => {
-                        if (checkbox.checked) selected.add(id);
-                        else selected.delete(id);
-                        rule.hideCostumeIds = Array.from(selected).sort((a, b) => Number(a) - Number(b)).join(',');
-                        saveState();
-                        applyCatCostumes();
-                    });
-                    label.append(checkbox, el('span', {}, `Костюм #${id}`));
-                    nativeHideList.appendChild(label);
-                });
-            };
-            refreshBtn.addEventListener('click', refreshNativeHideList);
-            nativeHideBox.append(nativeHideHead, nativeHideList);
-            refreshNativeHideList();
-            const modelModeRow = el('div', { class: 'cw-np-rel-form-row' });
-            modelModeRow.append(model, mode);
-            const idsLabel = el('div', { class: 'cw-np-hint' }, 'Игровые костюмы — ID через запятую или пробел:');
-            const imageLabel = el('div', { class: 'cw-np-hint' }, 'Своё изображение:');
-            item.append(
-                ruleHead,
-                modelModeRow,
-                idsLabel,
-                ids,
-                imageLabel,
-                file,
-                image,
-                nativeHideBox
-            );
-            body.appendChild(item);
-        });
-        const add = el('button', { class: 'cw-np-char-add' }, '+ Добавить костюм');
-        add.addEventListener('click', () => {
-            state.catCostumes.push({
-                id: uid(),
-                modelId: '',
-                imageUrl: '',
-                costumeIds: '',
-                customImage: '',
-                mode: 'overlay',
-                hideLayers: '',
-                hideCostumeIds: '',
-                hideExistingCostumes: false
-            });
-            state.catCostumesCollapsed = false;
-            saveState();
-            renderBody();
-        });
-        body.appendChild(add);
-        section.append(head, body);
-        scroll.appendChild(section);
-    }
     function renderSettingsTab() {
         hotkeyUI.btn = null; hotkeyUI.input = null;
         const scroll = el('div', { class: 'cw-np-scroll' });
-        renderCatCostumeSettings(scroll);
         const interfaceCard = el('div', { class: 'cw-np-settings-card' });
         scroll.appendChild(interfaceCard);
         // Кубик
@@ -1828,9 +1406,5 @@
     applyLayout();
     renderTabs();
     renderBody();
-    observeCatField();
-    if (!document.querySelector('#tr_field')) {
-        const pageObserver = new MutationObserver(() => { if (document.querySelector('#tr_field')) { observeCatField(); pageObserver.disconnect(); } });
-        pageObserver.observe(document.documentElement, { childList: true, subtree: true });
-    }
+    saveState();
 })();

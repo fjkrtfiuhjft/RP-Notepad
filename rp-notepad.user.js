@@ -1,9 +1,9 @@
 // ==UserScript==
-// @name         РП-блокнот
+// @name         CatWar РП-блокнот
 // @namespace    https://catwar.net/
 // @version      1.1
-// @description  Многофункциональный РП-блокнот
-// @author       fjkrtfiuhjft
+// @description  Многофункциональный РП-блокнот для
+// @author       you
 // @match        https://catwar.net/cw3/
 // @match        https://catwar.su/cw3/
 // @match        https://*.catwar.net/cw3/
@@ -1710,29 +1710,39 @@
         const guide = el('details', {style:{fontSize:'12px',lineHeight:'1.5',border:'1px solid var(--border)',borderRadius:'6px',padding:'6px'}});
         guide.append(el('summary',{style:{cursor:'pointer',fontWeight:'bold'}},'Гайд по броскам'));
         for (const [heading, text] of [
-            ['Проверка характеристики','Выберите характеристику персонажа, сложность и режим. Формула: d20 + (характеристика − 4). Бонуса статуса нет.'],
-            ['Модификаторы','1: −3; 2: −2; 3: −1; 4: 0; 5: +1; 6: +2; 7: +3.'],
-            ['Сложность (КС)','5 — очень легко; 8 — легко; 11 — средне; 14 — сложно; 17 — очень сложно; 20 — почти невозможно. Результат ≥ КС означает успех.'],
-            ['Режимы','Обычный: один d20. Преимущество: два d20, выбирается больший. Помеха: два d20, выбирается меньший. Модификатор прибавляется один раз.'],
-            ['Обычные кубики','Кнопки d4–d100 бросают один кубик без модификатора и проверки сложности.'],
-            ['Чат','После броска нажмите «Вставить в чат». Проверьте сообщение и отправьте его самостоятельно.']
+            ['Зачем нужны броски?','Кубики помогают определить исход действия, когда успех не очевиден. Они учитывают способности персонажа и случайность, чтобы исход не зависел только от желания игрока. Для простых повседневных действий бросок обычно не нужен.'],
+            ['Как выбрать характеристику?','Мощь — физическая сила; Ловкость — координация и скрытность; Стойкость — выносливость; Интеллект — знания и логика; Чуткость — наблюдательность и интуиция; Воля — уверенность и влияние на других. Выбирайте характеристику по характеру действия.'],
+            ['Что такое модификатор?','Это поправка к броску, отражающая способности кота. Значение 4 считается обычным. Модификатор равен характеристике минус 4: 1 → −3; 2 → −2; 3 → −1; 4 → 0; 5 → +1; 6 → +2; 7 → +3. Чем выше характеристика, тем выше шанс успеха.'],
+            ['Что такое сложность (КС)?','КС — класс сложности, то есть минимальный итог броска, необходимый для успеха. Чем труднее действие и неблагоприятнее обстоятельства, тем выше КС. Сложность определяет ведущий или участники ролевой по договорённости до броска, а не после него. Она описывает задачу, а не уровень персонажа.'],
+            ['КС 5 — Очень легко','Простое действие с небольшим риском ошибки: вспомнить дорогу в лагерь. Шанс при характеристике 4: 80%.'],
+            ['КС 8 — Легко','Действие, требующее небольшого усилия: заметить свежие следы на мягкой земле. Шанс: 65%.'],
+            ['КС 11 — Средне','Обычная задача, требующая навыка: подкрасться к белке на открытом месте. Шанс: 50%.'],
+            ['КС 14 — Сложно','Задача, требующая хороших способностей: различить слабый запах среди множества других. Шанс: 35%.'],
+            ['КС 17 — Очень сложно','Действие в крайне неблагоприятных условиях: отыскать едва заметный старый след после дождя. Шанс: 20%.'],
+            ['КС 20 — Почти невозможно','Исключительно трудная задача: восстановить путь по нескольким почти исчезнувшим следам. Шанс: 5%. При характеристике 7 шанс составляет 20%.'],
+            ['Как определить успех?','Формула: 1d20 + модификатор. Если итог равен КС или выше неё — успех, иначе — неудача. Например, Ловкость 6 даёт +2. Выпало 12: 12 + 2 = 14. При КС 14 это успех, при КС 17 — неудача. Натуральные 1 и 20 не дают автоматического исхода в этой системе.'],
+            ['Преимущество и помеха','Преимущество применяется при благоприятных обстоятельствах, например при знакомой работе: бросаются два d20 и выбирается больший. Помеха применяется при неблагоприятных обстоятельствах, например при усталости или плохой видимости: выбирается меньший. Модификатор прибавляется только один раз. Режим согласовывается до броска.'],
+            ['Что означает неудача?','Неудача не обязательно означает катастрофу. Персонаж может не достичь цели, потерять время или получить иной сюжетный результат, согласованный участниками. Кубик определяет успех проверки, а не все подробности дальнейшей истории.'],
+            ['Как пользоваться меню?','Выберите характеристику, КС и режим, затем нажмите «Проверка характеристики». Кнопки d4–d100 предназначены для обычных бросков без модификатора и КС. Нажмите «Вставить в чат», чтобы перенести результат в сообщение, и отправьте его самостоятельно.']
         ]) guide.append(el('div',{style:{marginTop:'7px'}},[el('strong',{},heading),el('div',{},text)]));
         const insert = el('button',{class:'cw-np-btn-wide'},'Вставить в чат');
         const feedback = el('div',{class:'cw-np-hint',role:'status'});
         insert.addEventListener('click',()=>{
             const last=state.diceLast;
             if(last.value==null){feedback.textContent='Сначала бросьте кубик.';return;}
-            const selectors=['#chat input[type="text"]','#chat textarea','#chat [contenteditable="true"]','#chat input:not([type])','#chat_msg','#chat_message','#chat_input','#chat_text','textarea[name="message"]','input[name="message"]','input[name="msg"]','textarea[name="msg"]','input[placeholder*="сообщение" i]','textarea[placeholder*="сообщение" i]'];
-            const field=selectors.flatMap(q=>Array.from(document.querySelectorAll(q))).find(x=>!root.contains(x)&&!x.disabled&&!x.readOnly&&x.getClientRects().length&&(x.matches('textarea,input:not([type]),input[type="text"],input[type="search"]')||x.isContentEditable));
-            if(!field){feedback.textContent='Поле чата не найдено. Откройте игровой чат.';return;}
+            const fields=Array.from(document.querySelectorAll('#chat_form input#text'));
+            const field=fields.find(x=>!x.disabled&&!x.readOnly&&x.getClientRects().length)||fields.find(x=>!x.disabled&&!x.readOnly);
+            if(!field){feedback.textContent='Поле игрового чата не найдено.';return;}
             const c=last.check;
             const msg=c?`🎲 ${c.label}: ${c.rolls?c.rolls.join(' / ')+' → ':''}${last.value} ${c.mod<0?'−':'+'} ${Math.abs(c.mod)} = ${last.value+c.mod} | КС ${c.target} | ${last.value+c.mod>=c.target?'Успех':'Неудача'}`:`🎲 d${last.sides}: ${last.value}`;
+            const value=field.value+(field.value?' ':'')+msg;
+            if(field.maxLength>=0&&value.length>field.maxLength){feedback.textContent='Недостаточно места в сообщении (255 символов).';return;}
             field.focus();
-            if(field.isContentEditable){field.append(document.createTextNode((field.textContent?' ':'')+msg));}
-            else {const value=field.value+(field.value?' ':'')+msg;const setter=Object.getOwnPropertyDescriptor(field instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(field,value);field.setSelectionRange?.(value.length,value.length);}
-            field.dispatchEvent(new Event('input',{bubbles:true}));
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(field,value);
+            field.dispatchEvent(new Event('input',{bubbles:true,composed:true}));
             field.dispatchEvent(new Event('change',{bubbles:true}));
-            feedback.textContent='Результат вставлен в чат.';
+            field.setSelectionRange(value.length,value.length);
+            feedback.textContent=field.value===value?'Результат вставлен в чат.':'Не удалось вставить результат.';
         });
         dicePop.append(grid, stat, dc, mode,hint,roll,diceResultEl,insert,feedback,guide);
         updateDiceResult();

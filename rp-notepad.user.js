@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         РП-блокнот
 // @namespace    https://catwar.net/
-// @version      1.0
+// @version      1.1
 // @description  Многофункциональный РП-блокнот
 // @author       fjkrtfiuhjft
 // @match        https://catwar.net/cw3/
@@ -17,7 +17,6 @@
     const STORAGE_KEY = 'cw_rp_notepad_v2';
     const SNAP = 15;
     const ICON_SIZE = 40;
-    const HEADER_H = 34;
     const THEMES = {
         dark: { name: 'Тёмная', vars: {
             '--bg': '#1e1f26', '--bg-secondary': '#2b2d38', '--bg-tertiary': '#23242d',
@@ -84,12 +83,12 @@
             name: '', role: '', gender: '', avatarType: 'emoji', avatarEmoji: '🐱', avatarImage: null,
             costumes: [],
             characteristics: [
-                { id: 'strength', label: 'Мощь', value: 3 },
-                { id: 'dexterity', label: 'Ловкость', value: 3 },
-                { id: 'constitution', label: 'Стойкость', value: 3 },
-                { id: 'intelligence', label: 'Интеллект', value: 3 },
-                { id: 'wisdom', label: 'Чуткость', value: 3 },
-                { id: 'charisma', label: 'Воля', value: 3 }
+                { id: 'strength', label: 'Мощь', value: 4 },
+                { id: 'dexterity', label: 'Ловкость', value: 4 },
+                { id: 'constitution', label: 'Стойкость', value: 4 },
+                { id: 'intelligence', label: 'Интеллект', value: 4 },
+                { id: 'wisdom', label: 'Чуткость', value: 4 },
+                { id: 'charisma', label: 'Воля', value: 4 }
             ],
             stats: [
                 { id: uid(), label: 'Возраст', value: '' },
@@ -145,10 +144,10 @@
     // ==================== STATE ====================
     const DEFAULT_STATE = () => ({
         version: 12,
-        left: 40, top: 80, width: 400, height: 500,
-        collapsed: false, iconMode: false, iconLeft: 20, iconTop: 200,
+        width: 400, height: 500,
+        iconMode: false, iconLeft: 20, iconTop: 200, iconX: null, iconY: null,
         opacity: 1, hoverBoost: true, theme: 'dark', customTheme: { ...DEFAULT_CUSTOM },
-        showDice: false,
+        showDice: true,
         catCostumes: [], catCostumesCollapsed: false,
         tabs: [], activeTab: 'char', char: defaultChar(), hotkeys: [],
         diceLast: { sides: 20, value: null }
@@ -171,10 +170,9 @@
         } catch (e) { return DEFAULT_STATE(); }
     }
     let state = loadState();
-    // Восстановление панели: старый флаг сворачивания в иконку мог оставить окно скрытым.
-    state.iconMode = false;
-    state.left = clamp(Number(state.left) || 40, 0, Math.max(0, window.innerWidth - 340));
-    state.top = clamp(Number(state.top) || 80, 0, Math.max(0, window.innerHeight - 280));
+    delete state.collapsed; delete state.left; delete state.top;
+    if (!Number.isFinite(state.iconX)) state.iconX = clamp((Number(state.iconLeft) || 0) / Math.max(1, window.innerWidth - ICON_SIZE - 4), 0, 1);
+    if (!Number.isFinite(state.iconY)) state.iconY = clamp((Number(state.iconTop) || 0) / Math.max(1, window.innerHeight - ICON_SIZE - 4), 0, 1);
     let isEditingChar = false;
     let charSnapshot = null;
     let currentSearchQuery = '';
@@ -221,20 +219,15 @@
         border: 1px solid var(--border); border-radius: 10px;
         box-shadow: 0 10px 30px var(--shadow);
         font-family: "Segoe UI", Roboto, Arial, sans-serif; font-size: 13px;
-        overflow: hidden; min-width: 320px; min-height: 250px;
+        overflow: hidden; min-width: 0; min-height: 0;
         opacity: var(--op, 1); transition: opacity .15s;
     }
     #cw-rp-notepad[data-hover-boost="1"]:hover { opacity: 1; }
-    #cw-rp-notepad.collapsed { height: auto !important; min-height: 0; }
-    #cw-rp-notepad.collapsed .cw-np-tabs-wrap,
-    #cw-rp-notepad.collapsed .cw-np-body,
-    #cw-rp-notepad.collapsed .cw-np-resize { display: none; }
     #cw-rp-notepad .cw-np-header {
         display: flex; align-items: center; gap: 4px; padding: 5px 6px;
         background: var(--bg-secondary); border-bottom: 1px solid var(--border);
-        cursor: move; flex: 0 0 auto;
+        cursor: default; flex: 0 0 auto;
     }
-    #cw-rp-notepad.collapsed .cw-np-header { border-bottom: none; border-radius: 10px; }
     #cw-rp-notepad .cw-np-title { font-weight: 600; font-size: 12px; letter-spacing: .3px; color: var(--text); padding: 0 4px; }
     #cw-rp-notepad .cw-np-spacer { flex: 1 1 auto; }
     #cw-rp-notepad .cw-np-btn {
@@ -602,7 +595,7 @@
         background: var(--bg-secondary); border: 1px solid var(--accent);
         border-radius: 8px; padding: 10px; z-index: 3;
         box-shadow: 0 6px 20px var(--shadow);
-        display: flex; flex-direction: column; gap: 8px; min-width: 200px;
+        display: flex; flex-direction: column; gap: 8px; min-width: 200px; max-width: calc(100% - 38px); max-height: calc(100% - 60px); overflow-y: auto;
     }
     #cw-rp-notepad .cw-np-dice-popover[hidden] { display: none !important; }
     #cw-rp-notepad .cw-np-dice-buttons { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
@@ -631,16 +624,14 @@
     headerEl.append(
         el('span', { class: 'cw-np-title' }, '📝 РП-блокнот'),
         el('span', { class: 'cw-np-spacer' }),
-        diceBtn,
-        el('button', { class: 'cw-np-btn', title: 'Свернуть', 'data-act': 'collapse' }, '−'),
-        el('button', { class: 'cw-np-btn', title: 'В иконку', 'data-act': 'minimize' }, '▭')
+        diceBtn
     );
     const tabsEl = el('div', { class: 'cw-np-tabs-wrap' });
     const bodyEl = el('div', { class: 'cw-np-body' });
     const resizeEl = el('div', { class: 'cw-np-resize', title: 'Изменить размер' });
     const dicePop = el('div', { class: 'cw-np-dice-popover', hidden: '' });
     root.append(headerEl, tabsEl, bodyEl, resizeEl, dicePop);
-    const iconEl = el('div', { id: 'cw-rp-notepad-icon', title: 'РП-блокнот' }, '📝');
+    const iconEl = el('button', { id: 'cw-rp-notepad-icon', type: 'button', title: 'Открыть / закрыть РП-блокнот', 'aria-controls': 'cw-rp-notepad' }, '📝');
     document.body.append(root, iconEl);
     // ==================== THEME / LAYOUT ====================
     function applyTheme() {
@@ -649,33 +640,29 @@
     }
     function applyOpacity() { root.style.setProperty('--op', String(state.opacity)); root.dataset.hoverBoost = state.hoverBoost ? '1' : '0'; }
     function applyLayout() {
-        const vw = window.innerWidth, vh = window.innerHeight;
-        state.width = clamp(state.width, 320, vw - 20);
-        state.height = clamp(state.height, 250, vh - 20);
-        state.left = clamp(state.left, 0, Math.max(0, vw - state.width));
-        const effH = state.collapsed ? HEADER_H : state.height;
-        state.top = clamp(state.top, 0, Math.max(0, vh - effH));
-        root.style.width = state.width + 'px';
-        if (!state.collapsed) root.style.height = state.height + 'px';
-        root.style.left = state.left + 'px';
-        root.style.top = state.top + 'px';
-        root.classList.toggle('collapsed', state.collapsed);
-        state.iconLeft = clamp(state.iconLeft, 0, vw - ICON_SIZE);
-        state.iconTop = clamp(state.iconTop, 0, vh - ICON_SIZE);
-        iconEl.style.left = state.iconLeft + 'px';
-        iconEl.style.top = state.iconTop + 'px';
+        const vw = window.innerWidth, vh = window.innerHeight, gap = 8, size = ICON_SIZE + 4;
+        const maxX = Math.max(0, vw - size), maxY = Math.max(0, vh - size);
+        const x = clamp(state.iconX, 0, 1) * maxX, y = clamp(state.iconY, 0, 1) * maxY;
+        iconEl.style.left = x + 'px'; iconEl.style.top = y + 'px';
+        const right = vw - x - size - gap, left = x - gap;
+        const onRight = right >= state.width || right >= left;
+        const available = Math.max(0, onRight ? right : left);
+        const w = Math.min(Math.max(320, Number(state.width) || 400), available);
+        const h = Math.min(Math.max(250, Number(state.height) || 500), Math.max(0, vh - gap * 2));
+        root.style.width = w + 'px'; root.style.height = h + 'px';
+        root.style.left = (onRight ? x + size + gap : x - gap - w) + 'px';
+        root.style.top = clamp(y, 0, Math.max(0, vh - h)) + 'px';
         root.style.display = state.iconMode ? 'none' : 'flex';
-        iconEl.style.display = state.iconMode ? 'flex' : 'none';
-    }
-    function updateCollapseBtn() {
-        const btn = headerEl.querySelector('[data-act="collapse"]');
-        btn.textContent = state.collapsed ? '+' : '−';
+        iconEl.style.display = 'flex';
+        iconEl.setAttribute('aria-expanded', String(!state.iconMode));
     }
     function ensureVisible() {
-        let changed = false;
-        if (state.iconMode) { state.iconMode = false; changed = true; }
-        if (state.collapsed) { state.collapsed = false; changed = true; }
-        if (changed) { applyLayout(); updateCollapseBtn(); saveState(); }
+        if (state.iconMode) { state.iconMode = false; applyLayout(); saveState(); }
+    }
+    function togglePanel() {
+        state.iconMode = !state.iconMode;
+        dicePop.hidden = true;
+        applyLayout(); saveState();
     }
     // ==================== TABS & SEARCH ====================
     function renderTabs() {
@@ -1254,12 +1241,6 @@
         const field = document.querySelector('#tr_field');
         if (!field || !rule) return;
         field.querySelectorAll('.cat').forEach(cat => {
-            const first = cat.querySelector(':scope > .d > .first, .d > .first');
-            if (first && first.dataset.cwOriginalBg !== undefined) {
-                first.style.backgroundImage = first.dataset.cwOriginalBg;
-                delete first.dataset.cwOriginalBg;
-            }
-            if (first && first.dataset.cwCostumeModel === String(rule.modelId || '').trim()) delete first.dataset.cwCostumeModel;
             cat.querySelectorAll(`[data-cw-costume^="cw-costume-${rule.id}-"]`).forEach(node => node.remove());
             cat.querySelectorAll('[data-cw-hidden-by]').forEach(part => {
                 const ids = (part.dataset.cwHiddenBy || '').split(',').filter(Boolean).filter(id => id !== rule.id);
@@ -1286,7 +1267,7 @@
             const first = cat.querySelector(':scope > .d > .first, .d > .first');
             if (!first) return;
             const bg = first.style.backgroundImage || first.getAttribute('style') || '';
-            if (!bg.includes(needle) && first.dataset.cwCostumeModel !== wanted) return;
+            if (!bg.includes(needle)) return;
             const d = first.parentElement;
             if (!d) return;
             d.querySelectorAll(':scope > div').forEach(part => {
@@ -1318,7 +1299,32 @@
         layer.style.backgroundRepeat = 'no-repeat';
         layer.style.display = 'block';
     }
+    function applyModelRules() {
+        const rules = state.catCostumes.filter(r => r.mode === 'replace').map(r => ({composit:r.modelId, replaceComposit:r.customImage || r.imageUrl}));
+        const safeId  = v => String(v || '').replace(/[^a-zA-Z0-9_\-]/g, '');
+        const safeUrl = v => String(v || '').replace(/["\\\n\r]/g, '');
+        let css = '';
+        for (let i = 0; i < rules.length; i++) {
+            const r = rules[i];
+            const id = safeId(r && r.composit);
+            if (!id) continue;
+            const base = `html body #tr_field .cat .d > .first[style*="/cw3/composited/${id}.png"]`;
+            if (r.replaceComposit) {
+                const url = safeUrl(r.replaceComposit);
+                if (url) css += `${base}{background-image:url("${url}")!important}\n`;
+            }
+        }
+        let el = document.getElementById('cw-np-model-rules-style');
+        if (!el) {
+            el = document.createElement('style');
+            el.id = 'cw-np-model-rules-style';
+            document.head.appendChild(el);
+        }
+        if (el.textContent !== css) el.textContent = css;
+    }
+
     function applyCatCostumes() {
+        applyModelRules();
         // Работает исключительно с котами игрового поля, не с профилем/аватаром.
         const field = document.querySelector('#tr_field');
         if (!field) return;
@@ -1331,21 +1337,12 @@
                 const first = d && d.querySelector(':scope > .first, .first');
                 if (!d || !first) return;
                 const bg = first.style.backgroundImage || first.getAttribute('style') || '';
-                const isTarget = bg.includes(needle) || first.dataset.cwCostumeModel === modelId;
+                const isTarget = bg.includes(needle);
                 if (!isTarget) return;
                 // В режиме «Заменить модель» меняем только .first.
                 // Костюмы CatWar находятся отдельными div после .first, поэтому они
                 // остаются видимыми поверх новой базовой модели.
-                const replacementSrc = rule.customImage || rule.imageUrl || '';
-                if (rule.mode === 'replace' && replacementSrc) {
-                    if (first.dataset.cwOriginalBg === undefined) first.dataset.cwOriginalBg = first.style.backgroundImage;
-                    first.style.backgroundImage = `url("${String(replacementSrc).replace(/["\\\n\r]/g, '')}")`;
-                    first.dataset.cwCostumeModel = modelId;
-                } else {
-                    if (first.dataset.cwOriginalBg !== undefined) {
-                        first.style.backgroundImage = first.dataset.cwOriginalBg;
-                        delete first.dataset.cwOriginalBg;
-                    }
+                if (rule.mode !== 'replace') {
                     // Нативные игровые костюмы: те же слои, что CatWar создаёт по /cw3/cats/0/costume/ID.png.
                     const ids = String(rule.costumeIds || '').split(/[\s,;]+/).map(x => x.trim()).filter(x => /^\d+$/.test(x));
                     ids.forEach((id, i) => addGameCostumeLayer(d, first, `cw-costume-${rule.id}-id-${i}`, `/cw3/cats/0/costume/${id}.png`));
@@ -1362,7 +1359,7 @@
                 const hideExistingCostumes = !!rule.hideExistingCostumes;
                 d.querySelectorAll(':scope > div').forEach(part => {
                     const costumeId = getNativeCostumeId(part);
-                    if (!costumeId) return;
+                    if (!costumeId || part.dataset.cwCostume) return;
                     const ids = (part.dataset.cwHiddenBy || '').split(',').filter(Boolean);
                     const shouldHide = hideExistingCostumes || hideCostumeIds.has(costumeId);
                     const hasRule = ids.includes(rule.id);
@@ -1396,7 +1393,6 @@
                         }
                     });
                 }
-                first.dataset.cwCostumeModel = modelId;
             });
         });
     }
@@ -1438,6 +1434,7 @@
             del.addEventListener('click', () => {
                 clearCatCostumeRule(rule);
                 state.catCostumes = state.catCostumes.filter(x => x.id !== rule.id);
+                applyCatCostumes();
                 saveState();
                 renderBody();
             });
@@ -1664,6 +1661,10 @@
         diceResultEl.innerHTML = '';
         if (state.diceLast.value == null) {
             diceResultEl.appendChild(el('small', {}, 'Выберите кубик'));
+        } else if (state.diceLast.check) {
+            const c = state.diceLast.check;
+            if (c.bonus !== undefined) { c.total = state.diceLast.value + c.mod; delete c.bonus; }
+            diceResultEl.append(el('div', {style:{fontSize:'12px',lineHeight:'1.5'}}, [el('div',{},`${c.label}: ${c.rolls ? c.rolls.join(" / ") + " → " : ""}${state.diceLast.value} + (${c.mod}) = ${c.total}`),el('div',{},`КС ${c.target} — ${c.total >= c.target ? 'Успех' : 'Неудача'}`)]));
         } else {
             diceResultEl.append(String(state.diceLast.value), el('small', {}, `d${state.diceLast.sides}`));
         }
@@ -1681,7 +1682,59 @@
             });
             grid.appendChild(btn);
         }
-        dicePop.append(grid, diceResultEl);
+        const stat = el('select', { class: 'cw-np-select', 'aria-label': 'Характеристика' });
+        const dc = el('select', { class: 'cw-np-select', 'aria-label': 'Сложность' });
+        for (const [n, label] of [[5,'Очень легко'],[8,'Легко'],[11,'Средне'],[14,'Сложно'],[17,'Очень сложно'],[20,'Почти невозможно']]) dc.appendChild(el('option', {value:n}, `${label} — КС ${n}`));
+        dc.value = '11';
+        const mode = el('select', {class:'cw-np-select','aria-label':'Режим броска'}, [el('option',{value:'normal'},'Обычный бросок'),el('option',{value:'adv'},'Преимущество (лучший из 2d20)'),el('option',{value:'dis'},'Помеха (худший из 2d20)')]);
+        const hint = el('div', {class:'cw-np-hint'});
+        const signed = n => n >= 0 ? `+${n}` : String(n);
+        const refresh = () => {
+            const id = stat.value;
+            stat.replaceChildren(...state.char.characteristics.map(c => el('option',{value:c.id},`${c.label}: ${c.value}/7 (${signed(c.value-4)})`)));
+            if (state.char.characteristics.some(c=>c.id===id)) stat.value=id;
+            hint.textContent = 'd20 + модификатор ≥ КС';
+        };
+        refresh();
+        diceBtn.addEventListener('click', refresh);
+        const roll = el('button',{class:'cw-np-btn-wide'},'🎲 Проверка характеристики');
+        roll.addEventListener('click',()=>{
+            const c=state.char.characteristics.find(x=>x.id===stat.value);
+            if (!c) return;
+            const mod=c.value-4, target=Number(dc.value), rolls=[Math.floor(Math.random()*20)+1];
+            if(mode.value!=='normal') rolls.push(Math.floor(Math.random()*20)+1);
+            const die=mode.value==='dis'?Math.min(...rolls):Math.max(...rolls), total=die+mod;
+            state.diceLast={sides:20,value:die,check:{label:c.label,mod,target,total,rolls:rolls.length>1?rolls:null}};
+            saveState(); updateDiceResult();
+        });
+        const guide = el('details', {style:{fontSize:'12px',lineHeight:'1.5',border:'1px solid var(--border)',borderRadius:'6px',padding:'6px'}});
+        guide.append(el('summary',{style:{cursor:'pointer',fontWeight:'bold'}},'Гайд по броскам'));
+        for (const [heading, text] of [
+            ['Проверка характеристики','Выберите характеристику персонажа, сложность и режим. Формула: d20 + (характеристика − 4). Бонуса статуса нет.'],
+            ['Модификаторы','1: −3; 2: −2; 3: −1; 4: 0; 5: +1; 6: +2; 7: +3.'],
+            ['Сложность (КС)','5 — очень легко; 8 — легко; 11 — средне; 14 — сложно; 17 — очень сложно; 20 — почти невозможно. Результат ≥ КС означает успех.'],
+            ['Режимы','Обычный: один d20. Преимущество: два d20, выбирается больший. Помеха: два d20, выбирается меньший. Модификатор прибавляется один раз.'],
+            ['Обычные кубики','Кнопки d4–d100 бросают один кубик без модификатора и проверки сложности.'],
+            ['Чат','После броска нажмите «Вставить в чат». Проверьте сообщение и отправьте его самостоятельно.']
+        ]) guide.append(el('div',{style:{marginTop:'7px'}},[el('strong',{},heading),el('div',{},text)]));
+        const insert = el('button',{class:'cw-np-btn-wide'},'Вставить в чат');
+        const feedback = el('div',{class:'cw-np-hint',role:'status'});
+        insert.addEventListener('click',()=>{
+            const last=state.diceLast;
+            if(last.value==null){feedback.textContent='Сначала бросьте кубик.';return;}
+            const selectors=['#chat input[type="text"]','#chat textarea','#chat [contenteditable="true"]','#chat input:not([type])','#chat_msg','#chat_message','#chat_input','#chat_text','textarea[name="message"]','input[name="message"]','input[name="msg"]','textarea[name="msg"]','input[placeholder*="сообщение" i]','textarea[placeholder*="сообщение" i]'];
+            const field=selectors.flatMap(q=>Array.from(document.querySelectorAll(q))).find(x=>!root.contains(x)&&!x.disabled&&!x.readOnly&&x.getClientRects().length&&(x.matches('textarea,input:not([type]),input[type="text"],input[type="search"]')||x.isContentEditable));
+            if(!field){feedback.textContent='Поле чата не найдено. Откройте игровой чат.';return;}
+            const c=last.check;
+            const msg=c?`🎲 ${c.label}: ${c.rolls?c.rolls.join(' / ')+' → ':''}${last.value} ${c.mod<0?'−':'+'} ${Math.abs(c.mod)} = ${last.value+c.mod} | КС ${c.target} | ${last.value+c.mod>=c.target?'Успех':'Неудача'}`:`🎲 d${last.sides}: ${last.value}`;
+            field.focus();
+            if(field.isContentEditable){field.append(document.createTextNode((field.textContent?' ':'')+msg));}
+            else {const value=field.value+(field.value?' ':'')+msg;const setter=Object.getOwnPropertyDescriptor(field instanceof HTMLTextAreaElement?HTMLTextAreaElement.prototype:HTMLInputElement.prototype,'value').set;setter.call(field,value);field.setSelectionRange?.(value.length,value.length);}
+            field.dispatchEvent(new Event('input',{bubbles:true}));
+            field.dispatchEvent(new Event('change',{bubbles:true}));
+            feedback.textContent='Результат вставлен в чат.';
+        });
+        dicePop.append(grid, stat, dc, mode,hint,roll,diceResultEl,insert,feedback,guide);
         updateDiceResult();
     }
     buildDicePopover();
@@ -1719,6 +1772,7 @@
         const match = state.hotkeys.find(h => h.combo === comboFromEvent(e));
         if (match) {
             e.preventDefault();
+            if (match.action === 'toggle_panel') { togglePanel(); return; }
             ensureVisible();
             if (match.action === 'roll_d20') {
                 state.diceLast = { sides: 20, value: Math.floor(Math.random() * 20) + 1 };
@@ -1726,91 +1780,42 @@
             }
         }
     });
-    headerEl.querySelector('[data-act="collapse"]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        state.collapsed = !state.collapsed;
-        dicePop.hidden = true;
-        applyLayout(); updateCollapseBtn(); saveState();
-    });
-    headerEl.querySelector('[data-act="minimize"]').addEventListener('click', (e) => {
-        e.stopPropagation();
-        dicePop.hidden = true;
-        state.iconMode = true;
-        applyLayout(); saveState();
-    });
-    // Drag & Drop
-    let dragging = false;
-    headerEl.addEventListener('mousedown', e => {
-        if (e.button === 0 && !e.target.closest('button')) {
-            dragging = true; e.preventDefault();
-            const startX = e.clientX - state.left, startY = e.clientY - state.top;
-            const move = ev => {
-                state.left = clamp(ev.clientX - startX, 0, window.innerWidth - root.offsetWidth);
-                state.top = clamp(ev.clientY - startY, 0, window.innerHeight - root.offsetHeight);
-                applyLayout();
-            };
-            const up = () => { dragging = false; document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveState(); };
-            document.addEventListener('mousemove', move);
-            document.addEventListener('mouseup', up);
-        }
-    });
-    // Ресайз
-    resizeEl.addEventListener('mousedown', (e) => {
-        if (e.button !== 0 || state.collapsed) return;
+    // Resize without changing the saved anchor.
+    resizeEl.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
         e.preventDefault(); e.stopPropagation();
         const startX = e.clientX, startY = e.clientY;
         const startW = root.offsetWidth, startH = root.offsetHeight;
-        const move = (ev) => {
-            const newW = clamp(startW + (ev.clientX - startX), 320, window.innerWidth - state.left - 4);
-            const newH = clamp(startH + (ev.clientY - startY), 250, window.innerHeight - state.top - 4);
-            state.width = newW; state.height = newH;
-            root.style.width = newW + 'px';
-            root.style.height = newH + 'px';
+        const move = ev => {
+            state.width = Math.max(320, startW + ev.clientX - startX);
+            state.height = Math.max(250, startH + ev.clientY - startY);
+            applyLayout();
         };
         const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveState(); };
-        document.addEventListener('mousemove', move);
-        document.addEventListener('mouseup', up);
+        document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
     });
-    // Иконка
     let iconMoved = false;
-    iconEl.addEventListener('click', () => {
-        if (iconMoved) return;
-        state.iconMode = false;
-        applyLayout();
-        saveState();
-    });
-    iconEl.addEventListener('mousedown', (e) => {
+    iconEl.addEventListener('click', e => { if (!iconMoved || e.detail === 0) togglePanel(); iconMoved = false; });
+    iconEl.addEventListener('mousedown', e => {
         if (e.button !== 0) return;
-        iconMoved = false;
+        iconMoved = false; e.preventDefault();
         const startX = e.clientX, startY = e.clientY;
-        const startL = state.iconLeft, startT = state.iconTop;
-        const move = (ev) => {
+        const rect = iconEl.getBoundingClientRect();
+        const move = ev => {
             if (Math.abs(ev.clientX - startX) > 3 || Math.abs(ev.clientY - startY) > 3) iconMoved = true;
-            if (iconMoved) {
-                state.iconLeft = clamp(startL + (ev.clientX - startX), 0, window.innerWidth - ICON_SIZE);
-                state.iconTop = clamp(startT + (ev.clientY - startY), 0, window.innerHeight - ICON_SIZE);
-                iconEl.style.left = state.iconLeft + 'px';
-                iconEl.style.top = state.iconTop + 'px';
-            }
+            if (!iconMoved) return;
+            state.iconX = clamp((rect.left + ev.clientX - startX) / Math.max(1, window.innerWidth - ICON_SIZE - 4), 0, 1);
+            state.iconY = clamp((rect.top + ev.clientY - startY) / Math.max(1, window.innerHeight - ICON_SIZE - 4), 0, 1);
+            applyLayout();
         };
-        const up = () => {
-            document.removeEventListener('mousemove', move);
-            document.removeEventListener('mouseup', up);
-            if (!iconMoved) {
-                state.iconMode = false;
-                applyLayout();
-            }
-            saveState();
-        };
-        document.addEventListener('mousemove', move);
-        document.addEventListener('mouseup', up);
+        const up = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); saveState(); };
+        document.addEventListener('mousemove', move); document.addEventListener('mouseup', up);
     });
-    window.addEventListener('resize', () => { applyLayout(); });
+    window.addEventListener('resize', applyLayout);
     // Initialize
     applyTheme();
     applyOpacity();
     applyLayout();
-    updateCollapseBtn();
     renderTabs();
     renderBody();
     observeCatField();
